@@ -187,22 +187,22 @@
 
         <!-- Quick Data Entry Panel -->
         <div class="bg-blue-50 border border-blue-200 rounded p-2 mb-2 no-print text-xs">
-            <h3 class="font-bold text-blue-900 mb-1 uppercase text-[9px]">Quick Data Entry Panel (Continuous up to February)</h3>
+            <h3 class="font-bold text-blue-900 mb-1 uppercase text-[9px]">Quick Data Entry Panel</h3>
             <div class="grid grid-cols-1 md:grid-cols-4 gap-2">
                 <div>
                     <label class="block font-bold text-slate-700 text-[8px]">Select Month / Period:</label>
                     <select id="entryMonth" class="w-full border rounded p-1 bg-white font-bold text-[9px]">
-                        <option value="March">March (Continues to February)</option>
-                        <option value="April">April (Continues to February)</option>
-                        <option value="May">May (Continues to February)</option>
-                        <option value="June">June (Continues to February)</option>
-                        <option value="July">July (Continues to February)</option>
-                        <option value="August">August (Continues to February)</option>
-                        <option value="September">September (Continues to February)</option>
-                        <option value="October">October (Continues to February)</option>
-                        <option value="November">November (Continues to February)</option>
-                        <option value="December">December (Continues to February)</option>
-                        <option value="January">January (Continues to February)</option>
+                        <option value="March">March</option>
+                        <option value="April">April</option>
+                        <option value="May">May</option>
+                        <option value="June">June</option>
+                        <option value="July">July</option>
+                        <option value="August">August</option>
+                        <option value="September">September</option>
+                        <option value="October">October</option>
+                        <option value="November">November</option>
+                        <option value="December">December</option>
+                        <option value="January">January</option>
                         <option value="February">February</option>
                         <option value="El">El</option>
                     </select>
@@ -215,7 +215,7 @@
                         <option value="gis">GIS</option><option value="pt">PT</option><option value="lic">L I C</option>
                         <option value="kgid">KGID</option><option value="gpf">GPF</option><option value="nps">NPS</option>
                         <option value="gpf_loan">GPF LOAN</option><option value="kgid_loan">KGID LOAN</option>
-                        <option value="fa">FA (Festival Advance)</option><option value="local_rec">LOCAL RECOVERIES</option>
+                        <option value="fa">FA (Festival Advance - Max 10 Months)</option><option value="local_rec">LOCAL RECOVERIES</option>
                     </select>
                 </div>
                 <div>
@@ -422,15 +422,7 @@
             return val + 5000;
         }
 
-        // Store raw/base basic per row so increments can be applied cleanly without double-counting
         let baseBasicByPeriod = {};
-
-        function captureCurrentBasicAsBase() {
-            document.querySelectorAll('#tableBody tr').forEach(row => {
-                const p = row.getAttribute('data-period');
-                baseBasicByPeriod[p] = parseFloat(row.querySelector('.pay').value) || 0;
-            });
-        }
 
         function reapplyIncrementsAndCalculate() {
             const fyMonths = ["March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "January", "February"];
@@ -441,7 +433,6 @@
             const extraStepsByPeriod = {};
             fyMonths.forEach(m => extraStepsByPeriod[m] = 0);
 
-            // 1. Increment Month (Jan or July) -> adds 1 increment from that month through February
             if (incMonth && fyMonths.includes(incMonth)) {
                 const startIdx = fyMonths.indexOf(incMonth);
                 for (let i = startIdx; i < fyMonths.length; i++) {
@@ -449,7 +440,6 @@
                 }
             }
 
-            // 2. Timebond == Yes -> adds 1 increment to the month AFTER selected timebondMonth through February
             if (tbTaken === "Yes" && tbMonth && fyMonths.includes(tbMonth)) {
                 const tbIdx = fyMonths.indexOf(tbMonth);
                 if (tbIdx + 1 < fyMonths.length) {
@@ -643,17 +633,23 @@
             const col = document.getElementById('entryColumn').value;
             const amt = parseFloat(document.getElementById('entryAmount').value) || 0;
             const rows = [...document.querySelectorAll('#tableBody tr')];
+            const fyOrder = periods.slice(0, 12); // March to February
 
             if (col === 'fa') {
-                const order = periods.slice(0, 12);
-                const idx = order.indexOf(month);
+                // FA: Same amount continues up to 10 months, closing at February (whichever comes first)
+                const idx = fyOrder.indexOf(month);
                 if (idx === -1) return;
                 rows.forEach(r => r.querySelector('.fa').value = 0);
-                const count = 12 - idx;
-                const inst = amt > 5000 ? Math.round(amt / count) : amt;
-                for (let i = 0; i < count; i++) {
-                    rows.find(r => r.getAttribute('data-period') === order[idx + i]).querySelector('.fa').value = inst;
+                const maxMonthsToFeb = fyOrder.length - idx;
+                const monthsCount = Math.min(10, maxMonthsToFeb);
+                for (let i = 0; i < monthsCount; i++) {
+                    const targetRow = rows.find(r => r.getAttribute('data-period') === fyOrder[idx + i]);
+                    if (targetRow) targetRow.querySelector('.fa').value = amt;
                 }
+            } else if (col === 'it_tax') {
+                // IT TAX: Enter in respective month only (no continuation)
+                const targetRow = rows.find(r => r.getAttribute('data-period') === month);
+                if (targetRow) targetRow.querySelector('.it_tax').value = amt;
             } else if (month === 'El') {
                 const elRow = rows.find(r => r.getAttribute('data-period') === 'El');
                 if (elRow) {
